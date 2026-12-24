@@ -1,0 +1,31 @@
+name: Build IPA (unsigned)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack source
+        run: unzip -q -o HDRTool-source.zip && ls
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Build unsigned app
+        run: |
+          xcodebuild -project HDRTool.xcodeproj -scheme HDRTool -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package IPA
+        run: |
+          APP=$(find build -name 'HDRTool.app' -maxdepth 6 | head -1)
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -r HDRTool-unsigned.ipa Payload
+          ls -lh HDRTool-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HDRTool-unsigned-ipa
+          path: HDRTool-unsigned.ipa
